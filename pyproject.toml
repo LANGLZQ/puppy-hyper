@@ -1,0 +1,9 @@
+[project]
+name = "puppy-hyper"
+version = "1.0.0"
+description = "小狗HyperFrames：关键帧动效视频（无广告）"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+puppy-hyper = "hypercore.cli:main"
