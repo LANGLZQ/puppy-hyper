@@ -3,6 +3,7 @@ def main():
     import tkinter as tk
     from tkinter import ttk, filedialog, messagebox
     from .core import make_template, render_frames, compose_video, TEMPLATES
+    from .extras import register_templates; register_templates()
     root=tk.Tk(); root.title("小狗HyperFrames — 关键帧动效 v1.0.0"); root.geometry("760x560")
     tpl=tk.StringVar(value="title"); title=tk.StringVar(value="HELLO")
     bar=ttk.Frame(root); bar.pack(fill="x",padx=8,pady=6)
@@ -13,7 +14,8 @@ def main():
     def build():
         kw={}
         if tpl.get()=="title": kw={"title":title.get() or "HELLO"}
-        elif tpl.get()=="subtitle": kw={"text":title.get() or "SUBTITLE"}
+        elif tpl.get() in ("subtitle","kinetic"): kw={"text":title.get() or "SUBTITLE"}
+        elif tpl.get() in ("lower_third","kenburns"): kw={"title":title.get() or "HELLO"}
         state["scene"]=make_template(tpl.get(),**kw); state["t"]=0.0; draw()
     def hexcol(c): return "#%02x%02x%02x"%tuple(c)
     def draw():

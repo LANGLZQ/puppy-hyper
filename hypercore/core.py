@@ -139,8 +139,15 @@ class FrameBuffer:
             i=(y*self.w+x)*3; a=max(0.0,min(1.0,opacity))
             for c in range(3): self.px[i+c]=int(self.px[i+c]*(1-a)+color[c]*a)
     def rect(self,x,y,w,h,color,opacity=1.0):
-        for yy in range(int(y),int(y+h)):
-            for xx in range(int(x),int(x+w)): self.set_px(xx,yy,color,opacity)
+        x0,y0,x1,y1=max(0,int(x)),max(0,int(y)),min(self.w,int(x+w)),min(self.h,int(y+h))
+        if x1<=x0 or y1<=y0: return
+        if opacity>=1.0:  # 快路径：整行切片赋值（大分辨率明显提速）
+            row=bytes(color)*(x1-x0)
+            for yy in range(y0,y1):
+                i=(yy*self.w+x0)*3; self.px[i:i+len(row)]=row
+            return
+        for yy in range(y0,y1):
+            for xx in range(x0,x1): self.set_px(xx,yy,color,opacity)
     def circle(self,cx,cy,r,color,opacity=1.0):
         for yy in range(int(cy-r),int(cy+r+1)):
             for xx in range(int(cx-r),int(cx+r+1)):
@@ -187,9 +194,17 @@ def render_frame(scene:Scene,t:float)->FrameBuffer:
         x,y,w,h=s["x"],s["y"],s["w"]*sc,s["h"]*sc; color=tuple(s["color"])
         if op<=0: continue
         if s["kind"] in ("rect","bar","image"):
-            fb.rect(x,y,w,h,color,op)
-            if s["kind"]=="image":  # 图片占位：边框+斜线（不解码外部图片，见不足）
-                fb.line(x,y,x+w,y+h,(255,255,255),op*0.7,2); fb.line(x+w,y,x,y+h,(255,255,255),op*0.7,2)
+            drawn=False
+            if s["kind"]=="image" and s.get("image_path") and os.path.isfile(s["image_path"]):
+                try:  # 真贴图：纯标准库解码 PNG/PPM/BMP（extras），失败回退占位不崩
+                    from .extras import load_image, blit_image
+                    blit_image(fb,load_image(s["image_path"]),x,y,w,h,op); drawn=True
+                except Exception:
+                    drawn=False
+            if not drawn:
+                fb.rect(x,y,w,h,color,op)
+                if s["kind"]=="image":  # 无图/解码失败占位：边框+斜线（诚实，见不足）
+                    fb.line(x,y,x+w,y+h,(255,255,255),op*0.7,2); fb.line(x+w,y,x,y+h,(255,255,255),op*0.7,2)
         elif s["kind"]=="circle": fb.circle(x+w/2,y+h/2,min(w,h)/2,color,op)
         elif s["kind"]=="line": fb.line(x,y,x+w,y+h,color,op,3)
         elif s["kind"]=="text": fb.text(x,y,s["text"],color,op,s["font_size"]*sc)
